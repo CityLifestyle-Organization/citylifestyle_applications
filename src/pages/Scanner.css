@@ -1,7 +1,7 @@
 .scannerScreen {
   min-height: 100vh;
   min-height: 100dvh;
-  background: #0b0d10;
+  background: #1a0203;
   display: flex;
   flex-direction: column;
 }
@@ -11,7 +11,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  background: #8b0609;
+  background: linear-gradient(180deg, #a40a0f 0%, #8b0609 100%);
+  border-bottom: 1px solid rgba(253, 255, 154, 0.25);
   color: #fdff9a;
 }
 
@@ -185,7 +186,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(26, 2, 3, 0.8);
 }
 
 .scanAlreadyBox {
@@ -193,7 +194,8 @@
   max-width: 320px;
   padding: 24px 20px 20px;
   border-radius: 16px;
-  background: #ffffff;
+  background: #fffbe3;
+  border-top: 5px solid #8b0609;
   text-align: center;
 }
 
@@ -357,8 +359,8 @@
   background: #12b76a; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
 }
 .guestPick__cancel {
-  width: 100%; padding: 11px; margin-top: 8px; border: 1px solid #d0d5dd;
-  border-radius: 10px; background: #fff; color: #475467; font-size: 15px; cursor: pointer;
+  width: 100%; padding: 11px; margin-top: 8px; border: 1px solid #8b0609;
+  border-radius: 10px; background: transparent; color: #8b0609; font-size: 15px; cursor: pointer;
 }
 
 /* ===== Edit-count bar (shown after a successful entry) ===== */
@@ -369,10 +371,10 @@
 }
 .editEntryBar__edit { border: 0; background: #f79009; color: #fff; }
 .editEntryBar__edit:disabled { opacity: 0.6; cursor: not-allowed; }
-.editEntryBar__next { border: 1px solid #d0d5dd; background: #fff; color: #344054; }
+.editEntryBar__next { border: 1px solid #fdff9a; background: transparent; color: #fdff9a; }
 
 /* ===== QR | Face tabs ===== */
-.scanTabs { display: flex; gap: 8px; padding: 10px 16px; background: #5e0406; }
+.scanTabs { display: flex; gap: 8px; padding: 10px 16px; background: #5e0406; border-bottom: 1px solid rgba(253, 255, 154, 0.2); }
 .scanTab {
   flex: 1; padding: 10px 0; border-radius: 10px; font-size: 14px; font-weight: 600;
   border: 1px solid rgba(253, 255, 154, 0.5); background: transparent; color: #fdff9a; cursor: pointer;

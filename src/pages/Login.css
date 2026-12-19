@@ -1,13 +1,13 @@
 :root {
-  --ct-bg: #0a0a0a;
-  --ct-surface: #141414;
-  --ct-surface-2: #1b1b1b;
-  --ct-border: rgba(255, 255, 255, 0.1);
-  --ct-border-strong: rgba(255, 255, 255, 0.18);
-  --ct-text-muted: rgba(255, 255, 255, 0.6);
-  --ct-text-faint: rgba(255, 255, 255, 0.45);
+  --ct-bg: #1a0203;
+  --ct-surface: #2b0406;
+  --ct-surface-2: #3c0609;
+  --ct-border: rgba(253, 255, 154, 0.16);
+  --ct-border-strong: rgba(253, 255, 154, 0.28);
+  --ct-text-muted: rgba(255, 244, 200, 0.72);
+  --ct-text-faint: rgba(255, 244, 200, 0.5);
   --ct-accent: #FDFF9A;
-  --ct-accent-gradient: linear-gradient(135deg, #a40a0f, #8b0609 55%, #5e0406);
+  --ct-accent-gradient: linear-gradient(135deg, #b30c11, #8b0609 55%, #5e0406);
   --ct-error: #ff6b6b;
 }
 
@@ -15,7 +15,7 @@
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
-  background: var(--ct-bg);
+  background: radial-gradient(120% 70% at 50% 0%, #8b0609 0%, #3a0305 55%, var(--ct-bg) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -33,7 +33,7 @@
   border-radius: 18px;
   padding: 36px 28px;
   box-sizing: border-box;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(253, 255, 154, 0.06);
 }
 
 .ctLogin__brand {
@@ -55,7 +55,7 @@
   margin: 0 0 6px;
   font-size: 20px;
   font-weight: 700;
-  color: #ffffff;
+  color: #fdff9a;
 }
 
 .ctLogin__subtitle {
@@ -117,7 +117,7 @@
   border-color: var(--ct-accent);
   border-width: 2px;
   padding: 0 13px;
-  background: #202020;
+  background: #4a070b;
 }
 
 .ctLogin__icon {
@@ -132,7 +132,7 @@
   border: none;
   outline: none;
   font-size: 15px;
-  color: #ffffff;
+  color: #fff8d6;
   background: transparent;
   height: 100%;
   min-width: 0;
@@ -142,8 +142,8 @@
 .ctLogin__input:-webkit-autofill:hover,
 .ctLogin__input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px var(--ct-surface-2) inset;
-  -webkit-text-fill-color: #ffffff;
-  caret-color: #ffffff;
+  -webkit-text-fill-color: #fff8d6;
+  caret-color: #fdff9a;
   transition: background-color 600000s ease-in-out 0s;
 }
 
@@ -162,7 +162,7 @@
 }
 
 .ctLogin__toggleBtn:hover {
-  color: #ffffff;
+  color: #fdff9a;
 }
 
 .ctLogin__button {
@@ -215,5 +215,5 @@
 }
 
 .ctLogin__backLink:hover {
-  color: #ffffff;
+  color: #fdff9a;
 }
