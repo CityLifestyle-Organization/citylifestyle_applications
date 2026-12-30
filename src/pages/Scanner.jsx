@@ -116,9 +116,12 @@ const Scanner = () => {
   // { qrToken, remaining, alreadyEntered, totalGuests, name }
   const [guestPicker, setGuestPicker] = useState(null);
   const [pickedGuests, setPickedGuests] = useState(1);
-  // Last successful entry, kept briefly so staff can fix a wrong count.
-  // { qrToken, guests }
-  const [lastEntry, setLastEntry] = useState(null);
+  // The last scan and ONE scan before it, so staff can fix a wrong count:
+  // [{ qrToken, guests, name, editable }] - newest first.
+  const [recentEntries, setRecentEntries] = useState([]);
+  // The entry being corrected right now (also kept in a ref for callbacks).
+  const [editing, setEditing] = useState(null);
+  const editingRef = useRef(null);
   const [undoing, setUndoing] = useState(false);
 
   const scannerRef = useRef(null);
@@ -132,7 +135,6 @@ const Scanner = () => {
     hasScannedRef.current = false;
     if (!isMountedRef.current) return;
     clearTimeout(resetTimeoutRef.current);
-    setLastEntry(null);
     setStatus("scanning");
     setMessage("Point the camera at a QR code");
   }, []);
@@ -159,14 +161,21 @@ const Scanner = () => {
     // 2+ guests left to choose from. A normal 1-person QR (or the last guest of a
     // pass) has nothing to edit, so it just resumes scanning like before.
     const canEditCount = Boolean(data.isGroupEntry) && guests + remaining >= 2;
+    const edited = editingRef.current;
+    const entry = { qrToken, guests, name: name || edited?.name || "", editable: canEditCount };
+    editingRef.current = null;
+    setEditing(null);
+    setRecentEntries((list) =>
+      // A corrected entry stays in its place; a new scan goes on top.
+      edited
+        ? list.map((e) => (e.qrToken === qrToken ? entry : e))
+        : [entry, ...list.filter((e) => e.qrToken !== qrToken)].slice(0, 2)
+    );
     clearTimeout(resetTimeoutRef.current);
-    if (canEditCount) {
-      setLastEntry({ qrToken, guests });
-      resetTimeoutRef.current = setTimeout(resumeScanning, EDIT_WINDOW_MS);
-    } else {
-      setLastEntry(null);
-      resetTimeoutRef.current = setTimeout(resumeScanning, RESET_DELAY_MS);
-    }
+    resetTimeoutRef.current = setTimeout(
+      resumeScanning,
+      canEditCount ? EDIT_WINDOW_MS : RESET_DELAY_MS
+    );
   }, [resumeScanning]);
 
   // Red / amber result for a ticket that was NOT allowed in. Plays the beep AND
@@ -271,47 +280,48 @@ const Scanner = () => {
       const res = await checkInQrApi(qrToken, pickedGuests);
       showEntryAllowed(res?.data || {}, qrToken);
     } catch (err) {
+      if (editingRef.current) {
+        // The old count is already reverted: the QR has to be scanned again.
+        editingRef.current = null;
+        setEditing(null);
+        setRecentEntries((list) => list.filter((e) => e.qrToken !== qrToken));
+      }
       showEntryDenied(err);
     }
   };
 
-  // "Wrong count? Edit": revert the entry that was just allowed, then ask
-  // again how many guests are really entering.
-  const editLastEntry = async () => {
-    if (!lastEntry || undoing) return;
+  // Edit the last or the previous entry: revert it, then ask the correct count.
+  const editEntry = async (entry) => {
+    if (undoing || guestPicker || popup || status === "checking") return;
     clearTimeout(resetTimeoutRef.current);
+    hasScannedRef.current = true; // no new scan while correcting
     setUndoing(true);
+    setStatus("checking");
     setMessage("Reverting entry...");
     try {
-      const res = await undoCheckInQrApi(lastEntry.qrToken, lastEntry.guests);
+      const res = await undoCheckInQrApi(entry.qrToken, entry.guests);
       const d = res?.data || {};
-      const { qrToken } = lastEntry;
-      setLastEntry(null);
-
-      if (d.isGroupEntry && d.remaining >= 1) {
-        // Ask the staff for the correct number (default 1).
-        setPickedGuests(1);
-        setGuestPicker({
-          qrToken,
-          remaining: d.remaining,
-          alreadyEntered: d.alreadyEntered || 0,
-          totalGuests: d.totalGuests || d.remaining,
-          name: "",
-        });
-        setStatus("warning");
-        setMessage("Entry reverted - select the correct number of guests");
-      } else {
-        setStatus("warning");
-        setMessage("Entry reverted. Scan the QR again.");
-        resetTimeoutRef.current = setTimeout(resumeScanning, RESET_DELAY_MS);
-      }
+      editingRef.current = entry;
+      setEditing(entry);
+      setPickedGuests(entry.guests);
+      setGuestPicker({
+        qrToken: entry.qrToken,
+        remaining: d.remaining,
+        alreadyEntered: d.alreadyEntered || 0,
+        totalGuests: d.totalGuests || d.remaining,
+        name: entry.name,
+      });
+      setStatus("warning");
+      setMessage("Select the correct number of guests");
     } catch (err) {
       const text =
         err.response?.data?.message ||
         (err.response
           ? "Could not undo this entry."
           : "No connection to the server. Check internet and try again.");
-      setLastEntry(null);
+      if (err.response) {
+        setRecentEntries((list) => list.filter((e) => e.qrToken !== entry.qrToken));
+      }
       setStatus("error");
       setMessage(text);
       playBeep(220);
@@ -321,10 +331,26 @@ const Scanner = () => {
     }
   };
 
-  // Cancel: nobody is checked in, the pass stays fully valid for next time.
-  const cancelGuests = () => {
+  // Cancel on a new scan: nobody is checked in. Cancel while editing: put the
+  // old count back, so a guest who is inside never goes missing.
+  const cancelGuests = async () => {
+    const edited = editingRef.current;
     setGuestPicker(null);
-    resumeScanning();
+    if (!edited) {
+      resumeScanning();
+      return;
+    }
+    setStatus("checking");
+    setMessage("Keeping the old count...");
+    try {
+      const res = await checkInQrApi(edited.qrToken, edited.guests);
+      showEntryAllowed(res?.data || {}, edited.qrToken);
+    } catch (err) {
+      editingRef.current = null;
+      setEditing(null);
+      setRecentEntries((list) => list.filter((e) => e.qrToken !== edited.qrToken));
+      showEntryDenied(err);
+    }
   };
 
   // True only while the live camera video is really running.
@@ -407,7 +433,6 @@ const Scanner = () => {
     hasScannedRef.current = false;
     setPopup(null);
     setGuestPicker(null);
-    setLastEntry(null);
     setStatus("scanning");
     setMessage("Point the camera at a QR code");
     setMode(next);
@@ -417,6 +442,8 @@ const Scanner = () => {
     setPopup(null);
     resumeScanning();
   };
+
+  const [latest, previous] = recentEntries;
 
   const frameClass =
     status === "success"
@@ -434,7 +461,7 @@ const Scanner = () => {
       <div className="scannerHeader">
         <span className="scannerHeaderBrand">
           <img src={parvLogo} alt="Parv 6.0" className="scannerHeaderLogo" />
-          <span className="scannerHeaderTitle">Scan Ticket QR <small style={{ opacity: 0.7, fontWeight: 400 }}>v2</small></span>
+          <span className="scannerHeaderTitle">Scan Ticket QR <small style={{ opacity: 0.7, fontWeight: 400 }}>v3</small></span>
         </span>
         <button className="scannerLogoutBtn" onClick={logout}>
           Logout
@@ -503,30 +530,44 @@ const Scanner = () => {
         </div>
       )}
 
-      {status === "success" && lastEntry && (
-        <div className="editEntryBar">
-          <button
-            type="button"
-            className="editEntryBar__edit"
-            onClick={editLastEntry}
-            disabled={undoing}
-          >
-            Wrong count? Edit
-          </button>
-          <button
-            type="button"
-            className="editEntryBar__next"
-            onClick={resumeScanning}
-          >
-            Next scan
-          </button>
+      {/* "latest" can be edited on its green screen; "previous" (only the one
+          before the latest) stays until the next scan. */}
+      {(status === "success" || (status === "scanning" && previous?.editable)) && (
+        <div className="editEntryBar" style={{ flexDirection: "column" }}>
+          {status === "success" && latest?.editable && (
+            <button
+              type="button"
+              className="editEntryBar__edit"
+              onClick={() => editEntry(latest)}
+              disabled={undoing}
+            >
+              Wrong count? Edit {latest.name}
+            </button>
+          )}
+          {previous?.editable && (
+            <button
+              type="button"
+              className="editEntryBar__edit"
+              onClick={() => editEntry(previous)}
+              disabled={undoing}
+            >
+              Edit previous: {previous.name || "Guest"} ({previous.guests} {previous.guests === 1 ? "guest" : "guests"})
+            </button>
+          )}
+          {status === "success" && (
+            <button type="button" className="editEntryBar__next" onClick={resumeScanning}>
+              Next scan
+            </button>
+          )}
         </div>
       )}
 
       {guestPicker && (
         <div className="scanAlreadyOverlay" role="dialog" aria-modal="true">
           <div className="scanAlreadyBox guestPick">
-            <h3 className="guestPick__title">How many guests are entering?</h3>
+            <h3 className="guestPick__title">
+              {editing ? "Correct the number of guests" : "How many guests are entering?"}
+            </h3>
             {guestPicker.name && <p className="guestPick__name">{guestPicker.name}</p>}
             <p className="guestPick__info">
               Pass for {guestPicker.totalGuests} &middot;{" "}
@@ -566,7 +607,7 @@ const Scanner = () => {
               Allow {pickedGuests} {pickedGuests === 1 ? "guest" : "guests"}
             </button>
             <button type="button" className="guestPick__cancel" onClick={cancelGuests}>
-              Cancel
+              {editing ? `Keep ${editing.guests} as before` : "Cancel"}
             </button>
           </div>
         </div>
@@ -592,4 +633,4 @@ const Scanner = () => {
   );
 };
 
-export default Scanner;
+export default Scanner;
